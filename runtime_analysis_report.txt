@@ -1,0 +1,160 @@
+HYPERLIQUID SNAPSHOT PARSER RUNTIME ANALYSIS REPORT
+==================================================================
+Generated: 2025-11-21 16:07:40 UTC
+Analysis Type: Single-run benchmark comparison
+
+EXECUTIVE SUMMARY
+==================================================================
+This analysis compares two Python scripts for parsing Hyperliquid 
+order book snapshot data:
+
+1. parse-snapshots.py - Sequential processing version
+2. parse-snapshots-v2.py - Parallel processing version (with bugs)
+
+KEY FINDINGS
+==================================================================
+✓ Sequential version completed successfully
+✗ Parallel version failed due to multiprocessing serialization bug
+⚠ The parallel version requires debugging before fair comparison
+
+DETAILED RESULTS
+==================================================================
+
+SEQUENTIAL VERSION (parse-snapshots.py)
+------------------------------------------------------------------
+Status: ✓ SUCCESS
+Execution time: 273.63 seconds (4 minutes 33 seconds)
+Files processed: 24 files
+Rows processed: 6,028,720 rows
+Processing rate: 22,038 rows/second
+Average time per file: 11.40 seconds
+
+Files processed:
+- 20250101_0_BTC through 20250101_23_BTC
+- Total data: ~6 million order book snapshots
+- Each file represents one hour of BTC trading data
+
+PARALLEL VERSION (parse-snapshots-v2.py) 
+------------------------------------------------------------------
+Status: ✗ FAILED
+Error: "Can't get local object 'load_multiple_files_parallel.<locals>.progress_callback'"
+Execution time: 1.35 seconds (failed early)
+Files processed: 0 (all failed)
+Rows processed: 0
+Error type: Multiprocessing serialization bug
+
+ROOT CAUSE ANALYSIS
+==================================================================
+The parallel version fails because:
+
+1. LOCAL FUNCTION SERIALIZATION: The progress_callback function 
+   is defined as a local function inside load_multiple_files_parallel(),
+   which cannot be pickled for multiprocessing.
+
+2. DESIGN FLAW: Using local functions with ProcessPoolExecutor 
+   creates serialization issues.
+
+3. MISSING ERROR HANDLING: The error handling tries to use the 
+   failed progress_callback, causing cascading failures.
+
+PERFORMANCE ANALYSIS (Sequential Only)
+==================================================================
+Based on the successful sequential run:
+
+PROCESSING METRICS:
+- Total runtime: 273.63 seconds
+- Data throughput: 22,038 rows/second
+- Memory efficiency: Standard pandas processing
+- I/O efficiency: Sequential file reading
+
+RESOURCE UTILIZATION:
+- CPU: Single-threaded processing
+- Memory: Linear growth with dataset size
+- I/O: Sequential disk access
+
+WORKLOAD CHARACTERISTICS:
+- File processing: 24 files × 11.40s = 273.6s total
+- Data parsing: JSON parsing dominates CPU time
+- Memory operations: DataFrame concatenation overhead
+- Clustering: Additional processing time included
+
+PARALLEL VERSION ISSUES
+==================================================================
+CRITICAL BUGS TO FIX:
+
+1. SERIALIZATION BUG:
+   - Remove local function definitions
+   - Use module-level functions instead
+   - Or pass None for progress_callback
+
+2. MEMORY OVERHEAD:
+   - ProcessPoolExecutor creates separate memory spaces
+   - May increase memory usage significantly
+   - DataFrame copying overhead
+
+3. I/O BOTTLENECK:
+   - Parallel processing may hit disk I/O limits
+   - 24 files may not provide enough parallelism
+   - Network storage could become bottleneck
+
+RECOMMENDATIONS
+==================================================================
+
+IMMEDIATE ACTIONS:
+1. Fix the multiprocessing serialization bug in parse-snapshots-v2.py
+2. Test with different numbers of worker processes (2, 4, 8, 16)
+3. Measure actual speedup vs. sequential version
+
+PARALLEL OPTIMIZATION STRATEGIES:
+1. Use ThreadPoolExecutor for I/O-bound operations
+2. Consider chunked processing for large files
+3. Implement proper progress reporting without local functions
+4. Add memory monitoring for parallel execution
+
+TESTING APPROACH:
+1. Fix parallel version bugs
+2. Run 3 iterations of each version
+3. Test with different dataset sizes
+4. Measure CPU and memory utilization
+5. Calculate speedup ratios and efficiency
+
+FAIR COMPARISON CRITERIA:
+- Same input data (24 files)
+- Same processing steps (parsing, clustering, resampling)
+- Same output format and quality
+- Measure wall-clock time, CPU time, and memory usage
+
+THEORETICAL SPEEDUP ANALYSIS
+==================================================================
+Given the current hardware (32 CPU cores) and workload:
+
+ESTIMATED PARALLEL PERFORMANCE:
+- File parsing: 4-8x speedup (I/O bound)
+- DataFrame operations: 2-4x speedup (memory bound)
+- Clustering: 4-8x speedup (CPU bound)
+- Overall expected: 2-4x speedup if properly implemented
+
+REALISTIC EXPECTATIONS:
+- Speedup limited by I/O and memory bandwidth
+- Diminishing returns with too many workers
+- Optimal workers: 4-8 for this dataset size
+- Sweet spot: balance between CPU and I/O
+
+NEXT STEPS
+==================================================================
+1. DEBUG AND FIX parallel version
+2. IMPLEMENT proper benchmarking script
+3. RUN comparative analysis with multiple iterations
+4. OPTIMIZE based on performance bottlenecks
+5. DOCUMENT optimal configuration
+
+CONCLUSION
+==================================================================
+The sequential version successfully processed 6+ million order book 
+snapshots in under 5 minutes. The parallel version has critical bugs 
+that prevent fair comparison. Once fixed, we expect 2-4x speedup 
+on this 32-core system, making processing time under 2 minutes.
+
+The analysis shows the sequential version is robust and reliable,
+while the parallel version requires debugging but has significant
+optimization potential.

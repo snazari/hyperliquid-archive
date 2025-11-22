@@ -1,0 +1,20 @@
+date_range:
+ - "20251009"
+ - "20251010"
+ - "20251011"
+ - "20251012"
+ - "20251013"
+ - "20251014"
+ - "20251015"
+
+asset: "BTC"
+
+snapshot_dir: "./data"
+
+parsed_csv: "./data/parsed_df.csv"
+
+tick_size: 1.0
+n_levels_each_side: 30
+band_width: 5.0
+resample_interval: "1h"
+gap_threshold: 2.0
